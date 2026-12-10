@@ -1,0 +1,16 @@
+# OCaml
+_build/
+*.cmi
+*.cmo
+*.cmx
+*.o
+
+# Rocq
+*.vo
+*.vok
+*.vos
+*.glob
+.*.aux
+.lia.cache
+
+*~
