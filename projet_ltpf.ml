@@ -53,3 +53,29 @@ E' ::= '+' T E' | vide
 T  ::= F T'
 T' ::= '.' F T' | vide
 F  ::= '!' F | A | '(' E ')'
+
+
+(*1.2.1*)
+(*
+   Notation :  s1 --P--> s2   « exécuter P depuis l'état s1 mène à s2 »
+               [[expr]]s      « valeur de expr dans l'état s »
+ 
+   Comme pour while, deux règles selon la valeur de la condition
+   évaluée dans l'état de départ s1.
+ 
+   Condition vraie : on exécute P
+ 
+      [[expr]]s1 = true        s1 --P--> s2
+      -------------------------------------------
+      s1 --if expr then P else Q--> s2
+ 
+   Condition fausse : on exécute Q
+ 
+      [[expr]]s1 = false       s1 --Q--> s2
+      -------------------------------------------
+      s1 --if expr then P else Q--> s2
+ 
+   L'état final du if est l'état final de la branche exécutée ;
+   l'autre branche n'est pas exécutée. Contrairement à while, il
+   n'y a pas de prémisse qui réexécute l'instruction : après la
+   branche choisie, le if est terminé.*)
