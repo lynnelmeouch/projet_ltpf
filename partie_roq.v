@@ -1,3 +1,10 @@
+(**********************  TD n°6  ***************************)
+(* Ce TD porte sur la sémantique naturelle codée en Rocq    *)
+(* du petit langage impératif WHILE déjà vu précédemment.  *)
+(* On va l'utiliser pour faire des dérivations, montrer    *)
+(* des propriétés, étudier des extensions.                 *)
+(***********************************************************)
+
 (* On importe les bibliothèques de Rocq utiles pour le TD   *)
 
 From Stdlib Require Import Bool Arith List.
@@ -12,57 +19,49 @@ Check list nat.
 
 Print list.
 
+Check 0::1::3::nil.
+
+(* Ici on observe que la notation des listes façon ocaml est gérée par Rocq. *)
+
+Check [0;1;3].
+
+Remark List_Notation: [0;1;3] = 0::1::3::nil.
+Proof.
+  (* Les deux notations désignent la même liste. *)
+  reflexivity.
+Qed.
+
 (** * On reprend ici les AST définis aux séances précédentes *)
 
 (** ** Syntaxe des expressions arithétiques *)
 
-(* Définit les arbres de syntaxe abstraite des expressions arithmétiques. *)
 Inductive aexp :=
-(* Une constante contient directement un naturel. *)
 | Aco : nat -> aexp (* constantes *)
-(* Une variable contient son indice dans la mémoire. *)
 | Ava : nat -> aexp (* variables *)
-(* Addition de deux expressions. *)
 | Apl : aexp -> aexp -> aexp
-(* Multiplication de deux expressions. *)
 | Amu : aexp -> aexp -> aexp
-(* Soustraction sur les naturels *)
 | Amo : aexp -> aexp -> aexp
 .
 
 (** ** Syntaxe des expressions booléennes *)
 
-(* Définit les arbres de syntaxe abstraite des expressions booléennes. *)
 Inductive bexp :=
-(* Constante vraie. *)
 | Btrue : bexp
-(* Constante fausse. *)
 | Bfalse : bexp
-(* Négation logique. *)
 | Bnot : bexp -> bexp
-(* Conjonction logique (ET). *)
 | Band : bexp -> bexp -> bexp
-(* Disjonction logique (OU). *)
 | Bor : bexp -> bexp -> bexp
-(* Égalité de deux expressions booléennes. *)
 | Beq : bexp -> bexp -> bexp (* test égalité de bexp *)
-(* Égalité de deux expressions arithmétiques. *)
 | Beqnat : aexp -> aexp -> bexp (* test égalité d'aexp *)
 .
 
 (** ** Syntaxe du langage impératif WHILE *)
 
-(* Définit les cinq formes possibles d’une instruction WHILE. *)
 Inductive winstr :=
-(* Instruction vide : aucun effet sur la mémoire. *)
 | Skip   : winstr
-(* Affectation : indice de destination et expression source. *)
 | Assign : nat -> aexp -> winstr
-(* Exécution séquentielle de deux programmes. *)
 | Seq    : winstr -> winstr -> winstr
-(* Condition et deux branches. *)
 | If     : bexp -> winstr -> winstr -> winstr
-(* Boucle avec condition testée avant le corps. *)
 | While  : bexp -> winstr -> winstr
 .
 
@@ -74,7 +73,6 @@ Inductive winstr :=
     numéro i, sa valeur dans un état S est la valeur en ieme position
     de la liste qui représente cet état S. *)
 
-(* La mémoire est une liste de naturels indexée à partir de zéro. *)
 Definition state := list nat.
 
 Definition S1 := [1; 2].
@@ -89,15 +87,11 @@ Definition S3 := [0; 7; 5; 41].
 (** Elle rend 0 par défaut, par exemple si la variable
     n'est pas définie/initialisée    *)
 
-(* Lit la variable x en parcourant la liste s récursivement. *)
 Fixpoint get (x:nat) (s:state) : nat :=
-  match x,s with
-(* À l’indice zéro, retourne la tête de la liste. *)
-  | 0   , v::_      => v
-(* Passe à la queue et décrémente l’indice. *)
-  | S x1, _::l1 => get x1 l1
-  (* Variable absente : retourne zéro. *)
-  | _   , _         => 0
+match x,s with
+| 0   , v::_      => v
+| S x1, _::l1 => get x1 l1
+| _   , _         => 0
 end.
 
 (** Exemples *)
@@ -113,8 +107,6 @@ Compute (get 4 S3).
     Cette fonction n'échoue jamais et écrit la valeur à sa place même
     si elle n'est pas encore définie dans l'état *)
 
-
-(* Construit un nouvel état dans lequel seule la variable v reçoit n ; complète la liste par des zéros si nécessaire. *)
 Fixpoint update (s:state) (v:nat) (n:nat): state :=
   match v,s with
   | 0   , a :: l1 => n :: l1
@@ -129,7 +121,6 @@ Compute S1.
 Compute S4.
 
 (** ** Sémantique fonctionnelle de aexp*)
-(* Calcule la valeur numérique de l’expression a dans la mémoire s. *)
 Fixpoint evalA (a: aexp) (s: state) : nat :=
   match a with
   | Aco n => n
@@ -142,7 +133,6 @@ Fixpoint evalA (a: aexp) (s: state) : nat :=
 
 (** ** Sémantique fonctionnelle de Baexp*)
 
-(* Compare deux booléens par cas. *)
 Definition eqboolb b1 b2 : bool :=
   match b1, b2  with
   | true , true  => true
@@ -150,7 +140,6 @@ Definition eqboolb b1 b2 : bool :=
   | _    , _     => false
   end.
 
-(* Compare deux naturels en retirant simultanément leurs successeurs. *)
 Fixpoint eqnatb n1 n2 : bool :=
   match n1, n2 with
   | O    , O     => true
@@ -158,7 +147,6 @@ Fixpoint eqnatb n1 n2 : bool :=
   | _    , _     => false
   end.
 
-(* Calcule la valeur de vérité de b dans la mémoire s. *)
 Fixpoint evalB (b : bexp) (s : state) : bool :=
   match b with
   | Btrue => true
@@ -273,7 +261,172 @@ Definition Xr := Ava Xl.
 Definition corps_boucle := Seq (Assign Il (Amo Ir N1)) (Assign Xl (Apl N1 Xr)).
 Definition P1 := While (Bnot (Beqnat Ir N0)) corps_boucle.
 
+(** On montre que P1 transforme l'état S1 en l'état S2  *)
 
+Theorem reduction1 : SN P1 S1 S2.
+(** Regarder les états courants tout au long de la preuve *)
+Proof.
+  cbv [P1]. cbv [S1]. cbv [S2].
+  (** Ou de façon équivalente :
+  unfold P1. unfold S1. unfold S2. *)
+
+  (** Ce but devrait être prouvé par l'une des deux dernières règles de SN,
+      qui portent sur le cas While.
+      On peut deviner laquelle de tête, ou demander de l'aide ainsi : *)
+  Compute (evalB (Bnot (Beqnat Ir N0)) [1; 2]).
+  (** Ce sera donc avec SN_While_true.
+      On peut essayer d'avancer avec 'apply SN_While_true.'  ... mais ça échoue.
+      Ici Rocq ne peut pas deviner ce que sera l'état intermédiaire s1. *)
+  Fail apply SN_While_true.
+  (** Une stratégie possible serait d'indiquer directement l'état
+      intermédiaire avec la variante 'apply ... with (s1:= ...)'.
+      Il faut deviner les paramètres corrects ce qui n'est pas toujours facile.
+      Dans notre cas cela serait : *)
+  apply SN_While_true with (s1:=[0;3]).
+  (** On va donc proposer une autre stratégie· *)
+  Undo 1.
+  (** Une première possibilité est avec refine, déjà connu :
+      ici on indique un joker '_' pour chacun des HUIT arguments ;
+      [b], [i], [s] et [s2] se trouvent déterminés par la forme du but,
+      [s1] sera déterminé par la preuve de [SN s i s s1] et ne donne donc
+      pas lieu à un sous-but. Il restera à prouver :
+      [evalB b s = true], [SN i s s1] et [SN (While b i) s1 s2].  *)
+  refine (SN_While_true _ _ _ _ _ _ _ _).
+  (** On obtient le même effet avec la tactique [eapply], plus commode. *)
+  Undo 1.
+  eapply SN_While_true.
+  - reflexivity.
+  - cbv [corps_boucle].
+    (** Un nouvel état intermédiaire est à deviner *)
+    eapply SN_Seq.
+    + apply SN_Assign.
+    (* En appliquant cette règle nous avons fixé la valeur de l'état d'arrivée *)
+    + (* L'état de départ vient du cas précédent ;
+         comme les états sont connus on peut simplifier. *)
+      cbn [evalA Ir Il N1 get minus update].
+      (** Ou, plus rapidement *)
+      Undo 1.
+      cbn.
+      apply SN_Assign.
+  - cbn.
+    (** SN_While_true ou SN_While_false ? *)
+    Compute (evalB (Bnot (Beqnat Ir N0)) [0; 3]).
+    apply SN_While_false.
+    cbn.
+    reflexivity.
+Qed.
+
+(** À FAIRE (NIVEAU 1) :
+    terminer la présentation de  reduction1 sous forme d'arbre ci-dessous *)
+Definition AFAIRE_dessin_reduction1 : unit.
+
+(*
+  A1 : exécution du corps de boucle
+
+                                              SN_Assign                                             SN_Assign
+  ----------------------------------------------------      ----------------------------------------------------
+  SN (Assign Il (Amo Ir N1)) [1; 2] [0; 2]                  SN (Assign Xl (Apl N1 Xr)) [0; 2] [0; 3]
+  ------------------------------------------------------------------------------------------------------ SN_Seq
+                                SN corps_boucle [1; 2] [0; 3]
+
+  A2 : sortie de boucle
+
+  evalB "i<>0" [0; 3] = false
+  ---------------------------- SN_While_false
+     SN P1 [0; 3] [0; 3]
+
+  Arbre principal :
+
+ evalB "i<>0" [1; 2] = true                 A1                                         A2
+------------------------------------------------------------------------------------------------------------------ SN_While_true
+                                     SN P1 [1; 2] [0; 3]
+
+ *)
+  exact tt.
+Defined.
+
+(** Une autre présentation de ce script, structurée par accolades.
+    Cela permet de gérer l'indentation autrement
+    (surtout utile quand le corps de boucle s'exécute plusieurs fois. *)
+Theorem reduction1_accolades : SN P1 S1 S2.
+Proof.
+  cbv [P1]. cbv [S1]. cbv [S2].
+  eapply SN_While_true.
+  { cbn. reflexivity. }
+  { cbv [corps_boucle].
+    eapply SN_Seq.
+    + apply SN_Assign.
+    + cbn. apply SN_Assign. }
+  cbn.
+  Compute (evalB (Bnot (Beqnat Ir N0)) [0; 3]).
+  apply SN_While_false.
+  cbn. reflexivity.
+Qed.
+
+(** Exercice d'entraînement *)
+
+Theorem entrainement_P1 : SN P1 [2; 5] [0; 7].
+Proof.
+  cbv [P1].
+  (* Premier tour : i = 2 *)
+  eapply SN_While_true.
+  { cbn. reflexivity. }
+  { cbv [corps_boucle].
+    eapply SN_Seq.
+    + apply SN_Assign.
+    + cbn. apply SN_Assign. }
+  (* Deuxième tour : i = 1 *)
+  cbn.
+  eapply SN_While_true.
+  { cbn. reflexivity. }
+  { cbv [corps_boucle].
+    eapply SN_Seq.
+    + apply SN_Assign.
+    + cbn. apply SN_Assign. }
+  (* Sortie : i = 0 *)
+  cbn.
+  apply SN_While_false.
+  cbn. reflexivity.
+Qed.
+
+(** On veut montrer maintenant que P1 rend toujours un état où
+    i vaut 0 et x voit sa valeur augmenter de la valeur initiale de i. *)
+
+(** Rappel : En Rocq les entiers naturels sont définis par un type inductif
+    comprenant les constructeurs O pour zéro et S pour le successeur. *)
+
+Print nat.
+
+From Stdlib Require Import Arith. (* pour Nat.sub_0_r *)
+From Stdlib Require Import Lia.   (* lia / nia : arithmétique, pour Pcarre *)
+Check Nat.sub_0_r.
+
+(** Les lemmes suivants de la bibliothèque Rocq peuvent être utiles
+    - Lemma Nat.sub_0_r : forall n, n - 0 = n.
+    - Lemma minus_n_O :   forall n, n = n - 0. (* obsolète depuis rocq.8.16.0 *)
+    - Lemma plus_n_Sm :   forall n m, S (n + m) = n + S m. *)
+
+Theorem reduction2 : forall x y, SN P1 [x;y] [0;x+y].
+Proof.
+  cbv[P1 Ir Il N1 Xr Xl]; intros x.
+  induction x as [ | x Hrec_x];
+    intros; cbn [evalA];cbn [evalB].
+  (* Cas x = 0 : la condition est fausse, on sort tout de suite. *)
+  - apply SN_While_false.
+    cbn. reflexivity.
+  (* Cas x+1 : un tour de boucle, puis l'hypothèse de récurrence. *)
+  - eapply SN_While_true.
+    + cbn. reflexivity.
+    + eapply SN_Seq.
+      * apply SN_Assign.
+      * cbn. apply SN_Assign.
+    + cbn.
+      (* L'état est [x - 0; S y] : on simplifie x - 0 en x. *)
+      rewrite Nat.sub_0_r.
+      (* On réécrit S x + y en x + S y pour utiliser Hrec_x avec S y. *)
+      rewrite plus_n_Sm.
+      apply Hrec_x.
+Qed.
 
 (** *** Calcul du carré avec des additions *)
 (** On code dans While un programme Pcarre correspondant à
@@ -293,8 +446,6 @@ Definition corps_carre := Seq incrI (Seq incrX incrY).
 Definition Pcarre_2 := While (Bnot (Beqnat Ir (Aco 2))) corps_carre.
 Definition Pcarre n := While (Bnot (Beqnat Ir (Aco n))) corps_carre.
 
-
-(*2.3.1*)
 Theorem reduction_Pcarre_2 : SN (Pcarre_2) [0;0;1] [2;4;5].
 Proof.
   (* Déplie les définitions indiquées pour faire apparaître la structure du programme. *)
@@ -350,6 +501,252 @@ Proof.
   reflexivity.
 Qed.
 
+(** Énoncer et démontrer que Pcarre n permet de calculer le carré de n *)
+(* Complétez ici NIVEAU 4
+   (pas de technique nouvelle, mais demande de la créativité *)
+
+(** Lemmes sur eqnatb, utilisés pour évaluer la condition de boucle. *)
+Lemma eqnatb_refl : forall n, eqnatb n n = true.
+Proof.
+  induction n as [ | n Hrec].
+  - reflexivity.
+  - cbn. apply Hrec.
+Qed.
+
+Lemma eqnatb_S : forall n k, eqnatb n (S (n + k)) = false.
+Proof.
+  induction n as [ | n Hrec]; intro k.
+  - reflexivity.
+  - cbn. apply Hrec.
+Qed.
+
+(** Pour changer l'écriture des états (égalités arithmétiques). *)
+Lemma SN_egal_etats : forall i s1 s2 t1 t2,
+    s1 = t1 -> s2 = t2 -> SN i s1 s2 -> SN i t1 t2.
+Proof.
+  intros i s1 s2 t1 t2 e1 e2 sn.
+  rewrite <- e1. rewrite <- e2. apply sn.
+Qed.
+
+(** Invariant de boucle : si i, x = i*i et y = 2i+1 au départ,
+    après les k tours restants on obtient i+k, (i+k)*(i+k), 2(i+k)+1. *)
+Lemma Pcarre_invariant : forall k i,
+    SN (Pcarre (i + k)) [i; i * i; S (i + i)]
+                        [i + k; (i + k) * (i + k); S ((i + k) + (i + k))].
+Proof.
+  induction k as [ | k Hrec]; intro i.
+  (* Plus aucun tour : i = n, on sort de la boucle. *)
+  - rewrite Nat.add_0_r.
+    cbv [Pcarre].
+    apply SN_While_false.
+    cbn. rewrite eqnatb_refl. reflexivity.
+  (* Encore k+1 tours : on en fait un, puis l'hypothèse avec i+1. *)
+  - cbv [Pcarre].
+    eapply SN_While_true.
+    + cbn. rewrite <- plus_n_Sm. rewrite eqnatb_S. reflexivity.
+    + cbv [corps_carre incrI incrX incrY].
+      eapply SN_Seq.
+      * apply SN_Assign.
+      * cbn. eapply SN_Seq.
+        -- apply SN_Assign.
+        -- cbn. apply SN_Assign.
+    + cbn.
+      (* il reste k tours en partant de i+1 *)
+      replace (i + S k) with (S i + k) by lia.
+      eapply SN_egal_etats; [ | | apply (Hrec (S i)) ].
+      * (* l'état après un tour s'écrit bien avec i+1 *)
+        repeat f_equal; nia.
+      * reflexivity.
+Qed.
+
+(** Pcarre n calcule le carré de n : en partant de i=0, x=0, y=1,
+    on arrive à i=n, x=n*n, y=2n+1. *)
+Theorem Pcarre_correct : forall n, SN (Pcarre n) [0; 0; 1] [n; n * n; S (n + n)].
+Proof.
+  intro n.
+  apply (Pcarre_invariant n 0).
+Qed.
+
+(** Sur le même modèle, trouver un programme Pcube n'utilisant que des
+    additions, énoncer et démontrer qu'il est correct. *)
+(* Complétez ici NIVEAU 6
+   (pas de technique nouvelle, mais demande de la créativité
+  Quelques lemmes utiles.
+ *)
+
+Check Nat.add_comm.
+Check Nat.add_assoc.
+Check plus_assoc.
+
+(* -------------------------------------------------------------------------- *)
+(** ** Preuve par récurrence structurelle dans un prédicat inductif *)
+
+
+(** Transformation simple de programme :
+   -  if true  then X else Y ---> X
+   -  if false then X else Y ---> Y  *)
+Fixpoint simpl_test_Btrue_Bfalse (i: winstr) : winstr :=
+  match i with
+  | Skip => Skip
+  | Assign v a => i
+  | Seq w1 w2 => Seq (simpl_test_Btrue_Bfalse w1)
+                     (simpl_test_Btrue_Bfalse w2)
+  | If Btrue i1 i2 => simpl_test_Btrue_Bfalse i1
+  | If Bfalse i1 i2 =>
+    (* complétez ici NIVEAU 1 *)
+    simpl_test_Btrue_Bfalse i2
+  | If b i1 i2 => If b (simpl_test_Btrue_Bfalse i1)
+                       (simpl_test_Btrue_Bfalse i2)
+  | While b i1 => While b (simpl_test_Btrue_Bfalse i1)
+  end.
+
+(** Comme indiqué ci-dessus on va procéder par récurrence structurelle sur
+     les arbres de preuve de [SN i s s'] *)
+Theorem simpl_test_Btrue_Bfalse_correct :
+  forall i s s', SN i s s' -> SN (simpl_test_Btrue_Bfalse i) s s'.
+Proof.
+  (** On essaie d'abord une récurrence sur i.
+      Même avec prudence, de la façon la plus générale possible
+      (les états [s] et [s'], ainsi que l'hypothèse [SN i s s'] sont
+      introduits APRÈS [induction i]), on verra que les buts ne sont
+      pas comme souhaité *)
+  intro i.
+  induction i as [ | | | | ]; (** sans nommer les composantes pour alléger *)
+    intros s s' sn (** les introductions sont effectuées systématiquement
+                         sur chaque sous-but *).
+  (** On observe que l'hypothèse [sn] devrait entraîner [s = s'],
+      mais on ne l'a pas obtenu directement ;
+      tous les autres sous-buts souffrent de problèmes analogues. *)
+  Undo 2.
+  (** Il est bien plus opportun de raisonner par récurrence sur [sn] car
+      on aura naturellement non seulement la décomposition de [i] mais en plus
+      les contraintes dictées par la définition de SN *)
+  intros i s s' sn.
+  induction sn as  [ (* SN_Skip *) s
+                   | (* SN_Assign *) x s a
+                   | (* SN_Seq *) i1 i2 s s1 s' sn1 hrec_sn1 sn2 hrec_sn2
+                   | (* SN_If_true *) cond i1 i2 s s' e sn hrec_sn
+                   | (* SN_If_false *) cond i1 i2 s s' e sn hrec_sn
+                   | (* SN_While_false *) (* complétez ici NIVEAU 1 *)
+                     cond i s e
+                   | (* SN_While_true *) (* complétez ici NIVEAU 1 *)
+                     cond i s s1 s' e sn1 hrec_sn1 sn2 hrec_sn2
+                   ]; cbn [simpl_test_Btrue_Bfalse].
+
+ (** La preuve qui suit est un peu fastidieuse, on verra plus tard
+     des moyens de la fabriquer plus intelligemment. *)
+ (** Certains buts contiendront en une hypothèse se convertissant en
+     [false = true] (plus visible en utilisant [cbn in ...].
+     On pourra se souvenir d'une technique vue auparavant (égalités contagieuses).
+  *)
+(** complétez ici
+     - nombreux sous-buts NIVEAU 2
+     - quelques sous-buts NIVEAU 3, utiliser admit si besoin *)
+  - (* SN_Skip *) apply SN_Skip.
+  - (* SN_Assign *) apply SN_Assign.
+  - (* SN_Seq *) eapply SN_Seq.
+    + apply hrec_sn1.
+    + apply hrec_sn2.
+  - (* SN_If_true : on regarde la forme de la condition *)
+    destruct cond; cbn [simpl_test_Btrue_Bfalse].
+    + (* Btrue : le if est remplacé par i1 *) apply hrec_sn.
+    + (* Bfalse : impossible, car evalB Bfalse s = false *)
+      cbn in e. discriminate e.
+    + apply SN_If_true; [apply e | apply hrec_sn].
+    + apply SN_If_true; [apply e | apply hrec_sn].
+    + apply SN_If_true; [apply e | apply hrec_sn].
+    + apply SN_If_true; [apply e | apply hrec_sn].
+    + apply SN_If_true; [apply e | apply hrec_sn].
+  - (* SN_If_false *)
+    destruct cond; cbn [simpl_test_Btrue_Bfalse].
+    + (* Btrue : impossible, car evalB Btrue s = true *)
+      cbn in e. discriminate e.
+    + (* Bfalse : le if est remplacé par i2 *) apply hrec_sn.
+    + apply SN_If_false; [apply e | apply hrec_sn].
+    + apply SN_If_false; [apply e | apply hrec_sn].
+    + apply SN_If_false; [apply e | apply hrec_sn].
+    + apply SN_If_false; [apply e | apply hrec_sn].
+    + apply SN_If_false; [apply e | apply hrec_sn].
+  - (* SN_While_false *) apply SN_While_false. apply e.
+  - (* SN_While_true *)
+    eapply SN_While_true.
+    + apply e.
+    + apply hrec_sn1.
+    + apply hrec_sn2.
+Qed.
+
+(* -------------------------------------------------------------------------- *)
+(** Une autre transformation simple
+  -  if (Bnot b) then X else Y ---> if b then Y else X  *)
+
+Fixpoint simpl_test_echange (i: winstr) : winstr :=
+  (** complétez ici NIVEAU 1 *)
+  match i with
+  | Skip => Skip
+  | Assign v a => Assign v a
+  | Seq w1 w2 => Seq (simpl_test_echange w1) (simpl_test_echange w2)
+  | If (Bnot b) i1 i2 => If b (simpl_test_echange i2) (simpl_test_echange i1)
+  | If b i1 i2 => If b (simpl_test_echange i1) (simpl_test_echange i2)
+  | While b i1 => While b (simpl_test_echange i1)
+  end.
+
+Lemma negb_negb : forall b, b = negb (negb b).
+Proof.
+  (** complétez ici NIVEAU 1 *)
+  intro b. destruct b; reflexivity.
+Qed.
+
+Lemma Bnot_negb : forall {B s b}, evalB (Bnot B) s = b -> evalB B s = negb b.
+Proof.
+ (** complétez ici NIVEAU 1 *)
+  intros B s b e.
+  cbn in e.
+  rewrite <- e.
+  apply negb_negb.
+Qed.
+
+(** Suivre le même principe que pour simpl_test_Btrue_Bfalse_correct. *)
+Theorem simpl_test_echange_correct :
+  forall i s s', SN i s s' -> SN (simpl_test_echange i) s s'.
+Proof.
+  (** complétez ici
+     - nombreux sous-buts NIVEAU 2
+     - quelques sous-buts NIVEAU 3, utiliser admit si besoin *)
+  intros i s s' sn.
+  induction sn as  [ (* SN_Skip *) s
+                   | (* SN_Assign *) x s a
+                   | (* SN_Seq *) i1 i2 s s1 s' sn1 hrec_sn1 sn2 hrec_sn2
+                   | (* SN_If_true *) cond i1 i2 s s' e sn hrec_sn
+                   | (* SN_If_false *) cond i1 i2 s s' e sn hrec_sn
+                   | (* SN_While_false *) cond i s e
+                   | (* SN_While_true *) cond i s s1 s' e sn1 hrec_sn1 sn2 hrec_sn2
+                   ]; cbn [simpl_test_echange].
+  - apply SN_Skip.
+  - apply SN_Assign.
+  - eapply SN_Seq.
+    + apply hrec_sn1.
+    + apply hrec_sn2.
+  - (* SN_If_true : si la condition est Bnot b, les branches sont échangées *)
+    destruct cond; cbn [simpl_test_echange];
+      try (apply SN_If_true; [apply e | apply hrec_sn]).
+    (* cas Bnot cond : evalB cond s = negb true = false *)
+    apply SN_If_false.
+    + apply (Bnot_negb e).
+    + apply hrec_sn.
+  - (* SN_If_false *)
+    destruct cond; cbn [simpl_test_echange];
+      try (apply SN_If_false; [apply e | apply hrec_sn]).
+    (* cas Bnot cond : evalB cond s = negb false = true *)
+    apply SN_If_true.
+    + apply (Bnot_negb e).
+    + apply hrec_sn.
+  - apply SN_While_false. apply e.
+  - eapply SN_While_true.
+    + apply e.
+    + apply hrec_sn1.
+    + apply hrec_sn2.
+Qed.
+
 (* -------------------------------------------------------------------------- *)
 (** ** Interlude sur l'inversion *)
 
@@ -365,7 +762,6 @@ Qed.
     prédicat auxiliaire suivant, qui isole le cas intéressant de SN.
  *)
 
-(*2.3.2*)
 Inductive SN1_Seq i1 i2 s s2 : Prop :=
 | SN1_Seq_intro : forall s1,
                   SN i1 s s1 -> SN i2 s1 s2 -> SN1_Seq i1 i2 s s2
@@ -461,27 +857,23 @@ Proof.
                    | (* SN_Seq *) i1 i2 s s1 s' sn1 hrec_sn1 sn2 hrec_sn2
                    | (* SN_If_true *) cond i1 i2 s s' e sn hrec_sn
                    | (* SN_If_false *) cond i1 i2 s s' e sn hrec_sn
-                   | (* SN_While_false *) cond i s e
-                   | (* SN_While_true *) cond i s s1 s' e sn1 hrec_sn1 sn2 hrec_sn2
+                   | (* SN_While_false *) (* complétez ici NIVEAU 1 *)
+                     cond i s e
+                   | (* SN_While_true *)  (* complétez ici NIVEAU 1 *)
+                     cond i s s1 s' e sn1 hrec_sn1 sn2 hrec_sn2
                    ].
-  (* Cas SN_Skip *)
-  - apply SN'_Skip.
-  (* Cas SN_Assign *)
-  - apply SN'_Assign.
-  (* Cas SN_Seq *)
-  - eapply SN'_Seq.
+  - (* Cas SN_Skip *) apply SN'_Skip.
+  - (* Cas SN_Assign *) apply SN'_Assign.
+  - (* Cas SN_Seq *) eapply SN'_Seq.
     + apply hrec_sn1.
     + apply hrec_sn2.
-  (* Cas SN_If_true *)
-  - apply SN'_If_true.
+  - (* Cas SN_If_true *) apply SN'_If_true.
     + apply e.
     + apply hrec_sn.
-  (* Cas SN_If_false *)
-  - apply SN'_If_false.
+  - (* Cas SN_If_false *) apply SN'_If_false.
     + apply e.
     + apply hrec_sn.
-  (* Cas SN_While_false *)
-  - apply SN'_While_false.
+  - (* Cas SN_While_false *) apply SN'_While_false.
     apply e.
   - (** Le sous-but le plus intéressant, où les formulations diffèrent entre
         SN' et SN *)
@@ -491,9 +883,6 @@ Proof.
       -- apply hrec_sn1.
       -- apply hrec_sn2.
 Qed.
-
-
-(*2.3.3*)
 
 (** Pour la réciproque le script est semblable SAUF au dernier sous-but,
     qui précisément demande une inversion. *)
@@ -542,14 +931,12 @@ Proof.
     destruct (inv_Seq hrec_sn) as [s1 sn1 sn2].
     (** On termine en utilisant ici SN_While_true *)
     +
+      (* complétez ici niveau 1 *)
       eapply SN_While_true.
       * apply e.
       * apply sn1.
       * apply sn2.
-      
 Qed.
-
-(*2.3.4*)
 
 (* -------------------------------------------------------------------------- *)
 (** ** Le langage REPEAT *)
@@ -680,6 +1067,11 @@ Fixpoint repeat_while (i:rinstr) : winstr :=
                           (While (Bnot b) (repeat_while i1))
     end.
 
+(** Avant d'aborder la preuve suivante, il est recommandé de tester
+    sur un petit programme REPEAT qu'après transformation son exécution
+    à partir d'un état initial concret donne bien le même état final.
+*)
+
 Definition P2_while : winstr := repeat_while P2.
 
 Lemma P2_while_test : SN P2_while [2; 5] [0; 7].
@@ -761,8 +1153,6 @@ Proof.
       * apply sn4.
 Qed.
 
-(*2.3.5*)
-
 (* -------------------------------------------------------------------------- *)
 (** Transformation inverse *)
 Fixpoint while_repeat (i:winstr) : rinstr :=
@@ -777,6 +1167,11 @@ Fixpoint while_repeat (i:winstr) : rinstr :=
                          (Repeat (while_repeat i1) (Bnot b))
                          RSkip
     end.
+
+(** Avant d'aborder la preuve suivante, il est recommandé de tester
+    sur un petit programme WHILE qu'après transformation son exécution
+    à partir d'un état initial concret donne bien le même état final.
+*)
 
 (*tests*)
 Definition P2_repeat : rinstr := while_repeat P2_while.
@@ -801,6 +1196,8 @@ Proof.
 Qed.
 
 (** Montrer que cette transformation préserve la sémantique *)
+(** La preuve suivante requiert quelques techniques supplémentaires,
+    à considérer seulement après la semaine 7 *)
 
 Theorem while_repeat_correct :
   forall i s1 s2, SN i s1 s2 -> SNr (while_repeat i) s1 s2.
@@ -880,3 +1277,9 @@ Proof.
         -- apply hrec_sn1.
         -- cbn. rewrite E. reflexivity.
 Qed.
+
+(* -------------------------------------------------------------------------- *)
+(** ** Le langage WHILE-REPEAT *)
+(** Remarque : on pourrait également considérer un langage WHILE_REPEAT
+    comprenant à la fois l'instruction While et l'instruction Repeat
+ *)
